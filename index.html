@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>Desafio da Memória</title>
+
+<style>
+
+/* =========================================
+RESET
+========================================= */
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+
+  width:100%;
+  height:100vh;
+
+  overflow:hidden;
+
+  background:
+    linear-gradient(
+      135deg,
+      #0f172a,
+      #1e293b
+    );
+
+  color:white;
+
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+
+  padding:10px;
+}
+
+/* =========================================
+TÍTULO
+========================================= */
+
+h1{
+
+  font-size:
+    clamp(1.2rem,3vw,2.3rem);
+
+  margin-bottom:8px;
+
+  text-align:center;
+}
+
+/* =========================================
+BADGE
+========================================= */
+
+.level-badge{
+
+  padding:8px 18px;
+
+  border-radius:999px;
+
+  background:#facc15;
+
+  color:#111827;
+
+  font-weight:bold;
+
+  margin-bottom:8px;
+
+  font-size:
+    clamp(.8rem,2vw,1rem);
+}
+
+.status{
+
+  margin-bottom:10px;
+
+  opacity:.85;
+
+  text-align:center;
+
+  font-size:
+    clamp(.7rem,2vw,.95rem);
+}
+
+/* =========================================
+CORAÇÕES
+========================================= */
+
+.hearts{
+
+  position:fixed;
+
+  top:10px;
+  left:10px;
+
+  z-index:999;
+
+  display:flex;
+  gap:5px;
+
+  font-size:
+    clamp(1rem,2vw,1.8rem);
+}
+
+.warning{
+
+  position:fixed;
+
+  top:45px;
+  left:10px;
+
+  z-index:999;
+
+  color:#facc15;
+
+  font-size:
+    clamp(.55rem,1vw,.85rem);
+}
+
+/* =========================================
+TABULEIRO
+========================================= */
+
+.game-board{
+
+  flex:1;
+
+  width:100%;
+  height:100%;
+
+  max-width:1600px;
+
+  display:grid;
+
+  gap:6px;
+
+  justify-content:center;
+  align-content:center;
+
+  overflow:hidden;
+}
+
+/* =========================================
+CARTAS
+========================================= */
+
+.card{
+
+  width:100%;
+
+  aspect-ratio:3/4;
+
+  perspective:1000px;
+
+  cursor:pointer;
+}
+
+.card-inner{
+
+  width:100%;
+  height:100%;
+
+  position:relative;
+
+  transform-style:preserve-3d;
+
+  transition:transform .5s;
+}
+
+.card.flipped .card-inner{
+  transform:rotateY(180deg);
+}
+
+.card-face{
+
+  position:absolute;
+
+  width:100%;
+  height:100%;
+
+  border-radius:10px;
+
+  overflow:hidden;
+
+  backface-visibility:hidden;
+
+  border:2px solid rgba(255,255,255,.08);
+}
+
+/* =========================================
+FRENTE
+========================================= */
+
+.front{
+
+  background:
+    linear-gradient(
+      135deg,
+      #334155,
+      #475569
+    );
+
+  display:flex;
+  justify-content:center;
+  align-items:center;
+
+  font-weight:bold;
+
+  color:#facc15;
+
+  font-size:
+    clamp(.8rem,2vw,2rem);
+}
+
+/* =========================================
+VERSO
+========================================= */
+
+.back{
+
+  transform:rotateY(180deg);
+
+  background:#111827;
+}
+
+.back img{
+
+  width:100%;
+  height:100%;
+
+  object-fit:cover;
+
+  display:block;
+}
+
+/* =========================================
+OVERLAY
+========================================= */
+
+.overlay{
+
+  position:fixed;
+
+  inset:0;
+
+  background:rgba(0,0,0,.88);
+
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+
+  z-index:9999;
+
+  opacity:0;
+
+  pointer-events:none;
+
+  transition:.3s;
+
+  text-align:center;
+
+  padding:20px;
+}
+
+.overlay.active{
+
+  opacity:1;
+
+  pointer-events:all;
+}
+
+.overlay h2{
+
+  font-size:
+    clamp(1.5rem,5vw,3rem);
+
+  margin-bottom:15px;
+}
+
+.overlay p{
+
+  font-size:
+    clamp(.9rem,2vw,1.2rem);
+}
+
+/* =========================================
+ERRO
+========================================= */
+
+.error-message{
+
+  position:fixed;
+
+  top:10px;
+  right:10px;
+
+  background:#dc2626;
+
+  padding:12px 16px;
+
+  border-radius:10px;
+
+  font-weight:bold;
+
+  z-index:9999;
+
+  transform:translateX(300px);
+
+  transition:.4s;
+}
+
+.error-message.show{
+  transform:translateX(0);
+}
+
+/* =========================================
+CELULAR
+========================================= */
+
+@media(max-width:768px){
+
+  .game-board{
+    gap:4px;
+  }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Desafio da Memória</h1>
+
+<div class="level-badge" id="levelBadge">
+  Nível Fácil
+</div>
+
+<div class="status">
+  Encontre todos os pares.
+</div>
+
+<div class="hearts" id="hearts"></div>
+
+<div class="warning">
+  ⚠️ Se os corações acabarem:<br>
+  cartas serão embaralhadas.
+</div>
+
+<div class="game-board" id="gameBoard"></div>
+
+<div class="overlay" id="overlay">
+
+  <h2 id="overlayTitle"></h2>
+
+  <p id="overlayText"></p>
+
+</div>
+
+<div class="error-message" id="errorMessage"></div>
+
+<script>
+    class MemoryGame {
+
+  constructor(){
+
+    this.board =
+      document.getElementById("gameBoard");
+
+    this.levelBadge =
+      document.getElementById("levelBadge");
+
+    this.heartsContainer =
+      document.getElementById("hearts");
+
+    this.overlay =
+      document.getElementById("overlay");
+
+    this.overlayTitle =
+      document.getElementById("overlayTitle");
+
+    this.overlayText =
+      document.getElementById("overlayText");
+
+    this.errorMessage =
+      document.getElementById("errorMessage");
+
+    /*
+    =========================================
+    NÍVEIS
+    =========================================
+    */
+
+    this.levels = [
+      { name:"Fácil", pairs:4 },
+      { name:"Médio", pairs:8 },
+      { name:"Difícil", pairs:10 }
+    ];
+
+    /*
+    =========================================
+    IMAGENS
+    =========================================
+    */
+
+    this.availableImages = [];
+
+    for(let i = 1; i <= 40; i++){
+
+      this.availableImages.push(
+        `assets/f${i}.jpg`
+      );
+    }
+
+    /*
+    =========================================
+    ESTADOS
+    =========================================
+    */
+
+    this.currentLevel = 0;
+
+    this.cards = [];
+
+    this.flippedCards = [];
+
+    this.matches = 0;
+
+    this.lockBoard = false;
+
+    /*
+    =========================================
+    CORAÇÕES
+    =========================================
+    */
+
+    this.hearts = 3;
+
+    this.maxHearts = 10;
+
+    this.init();
+  }
+
+  /* =========================================
+  INIT
+  ========================================= */
+
+  init(){
+
+    this.startLevel();
+  }
+
+  /* =========================================
+  INICIAR NÍVEL
+  ========================================= */
+
+  startLevel(){
+
+    const level =
+      this.levels[this.currentLevel];
+
+    this.levelBadge.textContent =
+      `Nível ${level.name}`;
+
+    this.matches = 0;
+
+    this.flippedCards = [];
+
+    this.lockBoard = false;
+
+    this.hearts = 3;
+
+    this.updateHearts();
+
+    this.generateBoard(level.pairs);
+  }
+
+  /* =========================================
+  CORAÇÕES
+  ========================================= */
+
+  updateHearts(){
+
+    this.heartsContainer.innerHTML = "";
+
+    for(let i = 0; i < this.hearts; i++){
+
+      const heart =
+        document.createElement("span");
+
+      heart.innerHTML = "❤️";
+
+      this.heartsContainer.appendChild(
+        heart
+      );
+    }
+  }
+
+  /* =========================================
+  TABULEIRO
+  ========================================= */
+
+  generateBoard(pairCount){
+
+    this.board.innerHTML = "";
+
+    this.cards = [];
+
+    /*
+    =========================================
+    PEGA IMAGENS
+    =========================================
+    */
+
+    const selectedImages =
+      this.availableImages.slice(0,pairCount);
+
+    /*
+    =========================================
+    CRIA PARES
+    =========================================
+    */
+
+    selectedImages.forEach((image)=>{
+
+      this.cards.push({
+        id: crypto.randomUUID(),
+        image: image,
+        pairId: image
+      });
+
+      this.cards.push({
+        id: crypto.randomUUID(),
+        image: image,
+        pairId: image
+      });
+
+    });
+
+    /*
+    =========================================
+    EMBARALHAR
+    =========================================
+    */
+
+    this.shuffle(this.cards);
+
+    /*
+    =========================================
+    RESPONSIVO
+    =========================================
+    */
+
+    this.configureResponsiveGrid(
+      this.cards.length
+    );
+
+    /*
+    =========================================
+    RENDERIZAR
+    =========================================
+    */
+
+    this.cards.forEach((cardData)=>{
+
+      const card =
+        document.createElement("div");
+
+      card.className = "card";
+
+      card.dataset.pair =
+        cardData.pairId;
+
+      card.innerHTML = `
+
+        <div class="card-inner">
+
+          <div class="card-face front">
+            ?
+          </div>
+
+          <div class="card-face back">
+
+            <img
+              src="${cardData.image}"
+              alt="Carta"
+              draggable="false"
+            />
+
+          </div>
+
+        </div>
+      `;
+
+      card.addEventListener(
+        "click",
+        ()=>this.flipCard(card)
+      );
+
+      this.board.appendChild(card);
+
+    });
+  }
+
+  /* =========================================
+  GRID RESPONSIVO
+  ========================================= */
+
+  configureResponsiveGrid(totalCards){
+
+    const boardWidth =
+      this.board.clientWidth;
+
+    const boardHeight =
+      this.board.clientHeight;
+
+    let bestColumns = 2;
+
+    let bestCardSize = 0;
+
+    for(let columns = 2; columns <= 12; columns++){
+
+      const rows =
+        Math.ceil(totalCards / columns);
+
+      const gap = 6;
+
+      const cardWidth =
+        (
+          boardWidth -
+          (gap * (columns - 1))
+        ) / columns;
+
+      const cardHeight =
+        cardWidth * 1.35;
+
+      const totalHeight =
+        (rows * cardHeight) +
+        ((rows - 1) * gap);
+
+      if(totalHeight <= boardHeight){
+
+        if(cardWidth > bestCardSize){
+
+          bestCardSize = cardWidth;
+
+          bestColumns = columns;
+        }
+      }
+    }
+
+    this.board.style.gridTemplateColumns =
+      `repeat(${bestColumns},1fr)`;
+  }
+
+  /* =========================================
+  VIRAR CARTA
+  ========================================= */
+
+  flipCard(card){
+
+    if(
+      this.lockBoard ||
+      card.classList.contains("flipped") ||
+      this.flippedCards.length >= 2
+    ){
+      return;
+    }
+
+    card.classList.add("flipped");
+
+    this.flippedCards.push(card);
+
+    if(this.flippedCards.length === 2){
+
+      this.checkMatch();
+    }
+  }
+
+  /* =========================================
+  VERIFICAR PAR
+  ========================================= */
+
+  checkMatch(){
+
+    const [card1, card2] =
+      this.flippedCards;
+
+    const isMatch =
+      card1.dataset.pair ===
+      card2.dataset.pair;
+
+    /*
+    =========================================
+    ACERTO
+    =========================================
+    */
+
+    if(isMatch){
+
+      this.matches++;
+
+      this.flippedCards = [];
+
+      /*
+      ganha coração
+      */
+
+      if(this.hearts < this.maxHearts){
+
+        this.hearts++;
+
+        this.updateHearts();
+      }
+
+      const currentPairs =
+        this.levels[this.currentLevel].pairs;
+
+      if(this.matches === currentPairs){
+
+        this.nextLevel();
+      }
+
+      return;
+    }
+
+    /*
+    =========================================
+    ERRO
+    =========================================
+    */
+
+    this.lockBoard = true;
+
+    setTimeout(()=>{
+
+      card1.classList.remove("flipped");
+
+      card2.classList.remove("flipped");
+
+      this.flippedCards = [];
+
+      this.lockBoard = false;
+
+      this.hearts--;
+
+      this.updateHearts();
+
+      this.showError(
+        "❌ Você errou!"
+      );
+
+      /*
+      =========================================
+      DIFÍCIL
+      =========================================
+      */
+
+      if(
+        this.currentLevel === 2 &&
+        this.hearts <= 0
+      ){
+
+        this.hardPunishment();
+      }
+
+    },700);
+  }
+
+  /* =========================================
+  PUNIÇÃO DIFÍCIL
+  ========================================= */
+
+  hardPunishment(){
+
+    this.showError(
+      "💀 Cartas embaralhadas!"
+    );
+
+    /*
+    adiciona +1 par
+    */
+
+    if(
+      this.levels[2].pairs < 40
+    ){
+
+      this.levels[2].pairs += 1;
+    }
+
+    /*
+    reset
+    */
+
+    this.matches = 0;
+
+    this.hearts = 3;
+
+    this.updateHearts();
+
+    this.generateBoard(
+      this.levels[2].pairs
+    );
+  }
+
+  /* =========================================
+  PRÓXIMO NÍVEL
+  ========================================= */
+
+  nextLevel(){
+
+    this.showOverlay(
+      "🎉 Parabéns!",
+      "Você conseguiu!"
+    );
+
+    setTimeout(()=>{
+
+      this.hideOverlay();
+
+      this.currentLevel++;
+
+      /*
+      =========================================
+      FINAL DO JOGO
+      =========================================
+      */
+
+      if(
+        this.currentLevel >=
+        this.levels.length
+      ){
+
+        /*
+        =========================================
+        TEXTOS ALEATÓRIOS
+        =========================================
+        */
+
+        const finalTexts = [
+
+          "Entre paredes onde o saber ecoa, muitos entram sem perceber sua história. Números guardam sua identidade, e nela o silêncio vira autoridade. Não é a primeira, nem a última visão, procure onde o conhecimento enfrenta a distração.",
+          "Sou o coração onde vozes se cruzam, onde passos apressados repousam. Em dias comuns sou descanso,em dias especiais viro palco e avanço. Não ensino matérias, mas reúno multidões.Encontre o lugar das grandes reuniões.",
+          "Na guerra sem armas eu sou território, heróis correm buscando a glória. Linhas brancas desenham o destino, e a torcida decide o hino. Não há livros aqui, apenas estratégia e pressão. Vá ao lugar onde a vitória nasce no chão.",
+          "Nem todos os problemas podem ser vistos, alguns vivem escondidos em labirintos. Há um lugar onde palavras curam, e emoções silenciosas se revelam sem armaduras. Procure onde o peso da mente encontra abrigo",
+          "Depois das batalhas do dia, guerreiros buscam energia. O cheiro anuncia antes da visão, e mesas unem mais que a alimentação. Muitos chegam falando alto, mas saem prontos para continuar a missão."
+
+        ];
+
+        /*
+        =========================================
+        ESCOLHE TEXTO
+        =========================================
+        */
+
+        const randomText =
+
+          finalTexts[
+            Math.floor(
+              Math.random() *
+              finalTexts.length
+            )
+          ];
+
+        /*
+        =========================================
+        TELA FINAL
+        =========================================
+        */
+
+        this.showOverlay(
+          "🏆 Você venceu!",
+          randomText
+        );
+
+        return;
+      }
+
+      /*
+      =========================================
+      PRÓXIMO NÍVEL
+      =========================================
+      */
+
+      this.showOverlay(
+        "🚀 Próximo Nível",
+        "Vamos para o próximo nível!"
+      );
+
+      setTimeout(()=>{
+
+        this.hideOverlay();
+
+        this.startLevel();
+
+      },2200);
+
+    },2200);
+  }
+
+  /* =========================================
+  OVERLAY
+  ========================================= */
+
+  showOverlay(title,text){
+
+    this.overlayTitle.textContent =
+      title;
+
+    this.overlayText.textContent =
+      text;
+
+    this.overlay.classList.add(
+      "active"
+    );
+  }
+
+  hideOverlay(){
+
+    this.overlay.classList.remove(
+      "active"
+    );
+  }
+
+  /* =========================================
+  ALERTA
+  ========================================= */
+
+  showError(text){
+
+    this.errorMessage.innerHTML =
+      text;
+
+    this.errorMessage.classList.add(
+      "show"
+    );
+
+    setTimeout(()=>{
+
+      this.errorMessage.classList.remove(
+        "show"
+      );
+
+    },2200);
+  }
+
+  /* =========================================
+  EMBARALHAR
+  ========================================= */
+
+  shuffle(array){
+
+    for(
+      let i = array.length - 1;
+      i > 0;
+      i--
+    ){
+
+      const j =
+        Math.floor(
+          Math.random() * (i + 1)
+        );
+
+      [array[i],array[j]] =
+      [array[j],array[i]];
+    }
+  }
+}
+
+new MemoryGame();
+</script>
+
+</body>
+</html>
