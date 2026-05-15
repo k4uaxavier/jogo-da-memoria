@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>Desafio da Memória - Sala da Myrla</title>
+
+<style>
+/* =========================================
+RESET
+========================================= */
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+  width:100%;
+  height:100vh;
+  overflow:hidden;
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+  color:white;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:10px;
+}
+
+/* =========================================
+INTERFACE
+========================================= */
+h1{
+  font-size: clamp(1.2rem,3vw,2.3rem);
+  margin-bottom:8px;
+  text-align:center;
+}
+
+.level-badge{
+  padding:8px 18px;
+  border-radius:999px;
+  background:#facc15;
+  color:#111827;
+  font-weight:bold;
+  margin-bottom:8px;
+  font-size: clamp(.8rem,2vw,1rem);
+}
+
+.status{
+  margin-bottom:10px;
+  opacity:.85;
+  text-align:center;
+  font-size: clamp(.7rem,2vw,.95rem);
+}
+
+.hearts{
+  position:fixed;
+  top:10px;
+  left:10px;
+  z-index:999;
+  display:flex;
+  gap:5px;
+  font-size: clamp(1rem,2vw,1.8rem);
+}
+
+.warning{
+  position:fixed;
+  top:45px;
+  left:10px;
+  z-index:999;
+  color:#facc15;
+  font-size: clamp(.55rem,1vw,.85rem);
+}
+
+/* =========================================
+TABULEIRO E CARTAS
+========================================= */
+.game-board{
+  flex:1;
+  width:100%;
+  height:100%;
+  max-width:1600px;
+  display:grid;
+  gap:6px;
+  justify-content:center;
+  align-content:center;
+  overflow:hidden;
+}
+
+.card{
+  width:100%;
+  aspect-ratio:3/4;
+  perspective:1000px;
+  cursor:pointer;
+}
+
+.card-inner{
+  width:100%;
+  height:100%;
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform .5s;
+}
+
+.card.flipped .card-inner{
+  transform:rotateY(180deg);
+}
+
+.card-face{
+  position:absolute;
+  width:100%;
+  height:100%;
+  border-radius:10px;
+  overflow:hidden;
+  backface-visibility:hidden;
+  border:2px solid rgba(255,255,255,.08);
+}
+
+.front{
+  background: linear-gradient(135deg, #334155, #475569);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-weight:bold;
+  color:#facc15;
+  font-size: clamp(.8rem,2vw,2rem);
+}
+
+.back{
+  transform:rotateY(180deg);
+  background:#111827;
+}
+
+.back img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+
+/* =========================================
+OVERLAY FINAL (FOCO NA SENHA)
+========================================= */
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.92);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:9999;
+  opacity:0;
+  pointer-events:none;
+  transition:.3s;
+  text-align:center;
+  padding:20px;
+}
+
+.overlay.active{
+  opacity:1;
+  pointer-events:all;
+}
+
+.overlay h2{
+  font-size: clamp(1.8rem,5vw,3.5rem);
+  color: #28a745;
+  margin-bottom:15px;
+}
+
+.overlay p{
+  font-size: clamp(1.2rem,3vw,1.8rem);
+  color: #ffffff;
+  line-height: 1.5;
+}
+
+.senha-destaque {
+    display: block;
+    margin-top: 20px;
+    padding: 15px;
+    background: #facc15;
+    color: #000;
+    font-weight: 900;
+    font-size: 2rem;
+    border-radius: 10px;
+    letter-spacing: 2px;
+}
+
+.error-message{
+  position:fixed;
+  top:10px;
+  right:10px;
+  background:#dc2626;
+  padding:12px 16px;
+  border-radius:10px;
+  font-weight:bold;
+  z-index:9999;
+  transform:translateX(300px);
+  transition:.4s;
+}
+
+.error-message.show{ transform:translateX(0); }
+
+@media(max-width:768px){ .game-board{ gap:4px; } }
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Desafio da Memória</h1>
+<div class="level-badge" id="levelBadge">Nível Fácil</div>
+<div class="status">Encontre todos os pares para liberar a senha.</div>
+<div class="hearts" id="hearts"></div>
+<div class="warning">⚠️ Cuidado com os erros!</div>
+
+<div class="game-board" id="gameBoard"></div>
+
+<div class="overlay" id="overlay">
+  <h2 id="overlayTitle"></h2>
+  <div id="overlayContent">
+      <p id="overlayText"></p>
+  </div>
+</div>
+
+<div class="error-message" id="errorMessage"></div>
+
+<script>
+class MemoryGame {
+  constructor(){
+    this.board = document.getElementById("gameBoard");
+    this.levelBadge = document.getElementById("levelBadge");
+    this.heartsContainer = document.getElementById("hearts");
+    this.overlay = document.getElementById("overlay");
+    this.overlayTitle = document.getElementById("overlayTitle");
+    this.overlayText = document.getElementById("overlayText");
+    this.errorMessage = document.getElementById("errorMessage");
+
+    this.levels = [
+      { name:"Fácil", pairs:4 },
+      { name:"Médio", pairs:8 },
+      { name:"Difícil", pairs:10 }
+    ];
+
+    this.availableImages = [];
+    for(let i = 1; i <= 40; i++){
+      this.availableImages.push(`assets/f${i}.jpg`);
+    }
+
+    this.currentLevel = 0;
+    this.cards = [];
+    this.flippedCards = [];
+    this.matches = 0;
+    this.lockBoard = false;
+    this.hearts = 3;
+    this.maxHearts = 10;
+
+    this.init();
+  }
+
+  init(){ this.startLevel(); }
+
+  startLevel(){
+    const level = this.levels[this.currentLevel];
+    this.levelBadge.textContent = `Nível ${level.name}`;
+    this.matches = 0;
+    this.flippedCards = [];
+    this.lockBoard = false;
+    this.hearts = 3;
+    this.updateHearts();
+    this.generateBoard(level.pairs);
+  }
+
+  updateHearts(){
+    this.heartsContainer.innerHTML = "";
+    for(let i = 0; i < this.hearts; i++){
+      const heart = document.createElement("span");
+      heart.innerHTML = "❤️";
+      this.heartsContainer.appendChild(heart);
+    }
+  }
+
+  generateBoard(pairCount){
+    this.board.innerHTML = "";
+    this.cards = [];
+    const selectedImages = this.availableImages.slice(0,pairCount);
+    selectedImages.forEach((image)=>{
+      const pairId = image;
+      this.cards.push({ id: crypto.randomUUID(), image, pairId });
+      this.cards.push({ id: crypto.randomUUID(), image, pairId });
+    });
+
+    this.shuffle(this.cards);
+    this.configureResponsiveGrid(this.cards.length);
+
+    this.cards.forEach((cardData)=>{
+      const card = document.createElement("div");
+      card.className = "card";
+      card.dataset.pair = cardData.pairId;
+      card.innerHTML = `
+        <div class="card-inner">
+          <div class="card-face front">?</div>
+          <div class="card-face back">
+            <img src="${cardData.image}" alt="Carta" draggable="false" />
+          </div>
+        </div>
+      `;
+      card.addEventListener("click", () => this.flipCard(card));
+      this.board.appendChild(card);
+    });
+  }
+
+  configureResponsiveGrid(totalCards){
+    const boardWidth = this.board.clientWidth;
+    const boardHeight = this.board.clientHeight;
+    let bestColumns = 2;
+    let bestCardSize = 0;
+    for(let columns = 2; columns <= 12; columns++){
+      const rows = Math.ceil(totalCards / columns);
+      const gap = 6;
+      const cardWidth = (boardWidth - (gap * (columns - 1))) / columns;
+      const cardHeight = cardWidth * 1.35;
+      const totalHeight = (rows * cardHeight) + ((rows - 1) * gap);
+      if(totalHeight <= boardHeight){
+        if(cardWidth > bestCardSize){
+          bestCardSize = cardWidth;
+          bestColumns = columns;
+        }
+      }
+    }
+    this.board.style.gridTemplateColumns = `repeat(${bestColumns},1fr)`;
+  }
+
+  flipCard(card){
+    if(this.lockBoard || card.classList.contains("flipped") || this.flippedCards.length >= 2) return;
+    card.classList.add("flipped");
+    this.flippedCards.push(card);
+    if(this.flippedCards.length === 2) this.checkMatch();
+  }
+
+  checkMatch(){
+    const [card1, card2] = this.flippedCards;
+    const isMatch = card1.dataset.pair === card2.dataset.pair;
+
+    if(isMatch){
+      this.matches++;
+      this.flippedCards = [];
+      if(this.hearts < this.maxHearts){ this.hearts++; this.updateHearts(); }
+      if(this.matches === this.levels[this.currentLevel].pairs) this.nextLevel();
+      return;
+    }
+
+    this.lockBoard = true;
+    setTimeout(()=>{
+      card1.classList.remove("flipped");
+      card2.classList.remove("flipped");
+      this.flippedCards = [];
+      this.lockBoard = false;
+      this.hearts--;
+      this.updateHearts();
+      this.showError("❌ Você errou!");
+      if(this.currentLevel === 2 && this.hearts <= 0) this.hardPunishment();
+    },700);
+  }
+
+  hardPunishment(){
+    this.showError("💀 Erros demais! Embaralhando...");
+    this.matches = 0;
+    this.hearts = 3;
+    this.updateHearts();
+    this.generateBoard(this.levels[2].pairs);
+  }
+
+  nextLevel(){
+    this.showOverlay("🎉 Boa!", "Nível concluído!");
+    
+    setTimeout(()=>{
+      this.hideOverlay();
+      this.currentLevel++;
+
+      if(this.currentLevel >= this.levels.length){
+        // TELA DE VITÓRIA FINAL COM A SENHA MENTEATIVA
+        this.showOverlay(
+          "🏆 MISSÃO CUMPRIDA!", 
+          `Parabéns equipe! Vocês dominaram a mente. O seu código de acesso é: <span class="senha-destaque">MENTEATIVA</span>`
+        );
+        return;
+      }
+
+      this.showOverlay("🚀 Próximo Nível", "Prepare-se...");
+      setTimeout(()=> { this.hideOverlay(); this.startLevel(); }, 1500);
+    }, 1500);
+  }
+
+  showOverlay(title, text){
+    this.overlayTitle.innerHTML = title;
+    this.overlayText.innerHTML = text;
+    this.overlay.classList.add("active");
+  }
+
+  hideOverlay(){ this.overlay.classList.remove("active"); }
+
+  showError(text){
+    this.errorMessage.innerHTML = text;
+    this.errorMessage.classList.add("show");
+    setTimeout(()=> this.errorMessage.classList.remove("show"), 2000);
+  }
+
+  shuffle(array){
+    for(let i = array.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+  }
+}
+
+new MemoryGame();
+</script>
+</body>
+</html>
